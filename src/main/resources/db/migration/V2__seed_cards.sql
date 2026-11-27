@@ -45,4 +45,4 @@ INSERT INTO card (topic_id, prompt, answer, aliases, explanation) VALUES
  (5, '오류 보고와 진단 메시지를 주고받는 프로토콜(ping이 사용)', 'ICMP', 'internet control message protocol', '3계층(네트워크 계층).'),
  (5, '사설 IP 주소를 공인 IP 주소로 바꿔 외부와 통신하게 하는 기술', 'NAT', 'network address translation', '공인 IP 부족 문제를 줄인다.'),
  (5, 'OSI 7계층 중 종단 간 신뢰성 있는 전송과 흐름·오류 제어를 맡는 계층', '전송 계층', '전송계층|transport layer|4계층', 'TCP·UDP가 이 계층.'),
- (5, 'TCP가 연결을 맺을 때 SYN, SYN+ACK, ACK를 주고받는 절차', '3-way handshake', '3웨이 핸드셔이크|3 way handshake|쓰리웨이 핸드셔이크|3방향 핸드셔이크', '종료는 4-way handshake.');
+ (5, 'TCP가 연결을 맺을 때 SYN, SYN+ACK, ACK를 주고받는 절차', '3-way handshake', '3웨이 핸드셰이크|3 way handshake|쓰리웨이 핸드셰이크|3방향 핸드셰이크', '종료는 4-way handshake.');

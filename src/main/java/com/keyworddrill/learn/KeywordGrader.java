@@ -33,7 +33,7 @@ public class KeywordGrader {
         return IGNORED.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
     }
 
-    /** 이웃한 두 글자 순서만 바뀜 경우(singelton ↔ singleton) */
+    /** 이웃한 두 글자 순서만 바뀐 경우(singelton ↔ singleton) */
     static boolean isAdjacentSwap(String a, String b) {
         if (a.length() != b.length()) return false;
         int i = 0;
