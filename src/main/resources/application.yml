@@ -1,0 +1,33 @@
+spring:
+  application:
+    name: keyword-drill
+  datasource:
+    # 로컬: 파일 H2(MySQL 모드). 설치할 것 없이 맥·윈도우 모두 동작
+    url: jdbc:h2:file:./data/keyword-drill;MODE=MySQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    hikari:
+      maximum-pool-size: 5
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+server:
+  port: 8080
+  tomcat:
+    threads:
+      max: 50
+
+---
+spring:
+  config:
+    activate:
+      on-profile: prod
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
