@@ -458,7 +458,7 @@ async function gameOver() {
   await Promise.race([Promise.allSettled(g.pending), new Promise(r => setTimeout(r, 4000))]);
   const seen = new Set();
   const list = g.missed.filter(m => !seen.has(m.card.cardId) && seen.add(m.card.cardId))
-    .map(m => `<li><b>${esc(m.answer ?? '(저장 실패)')}</b><br><span class="muted">${esc(m.card.prompt)}${m.explanation ? ' · ' + esc(m.explanation) : ''}</span></li>`).join('');
+    .map(m => `<li><b>${esc(m.answer ?? '(저장 실패)')}</b><br><span class="muted">${esc(m.card.prompt)}${m.explanation ? ' · ' + esc(m.explanation) : ''}${m.card.source ? '<br><small>출처: ' + esc(m.card.source) + '</small>' : ''}</span></li>`).join('');
   $('missedBox').innerHTML = list ? `<p class="label">놓친 키워드 · 10분 뒤 복습으로 먼저 나와요</p><ul class="missed">${list}</ul>` : '';
 }
 

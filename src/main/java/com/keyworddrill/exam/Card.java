@@ -19,6 +19,8 @@ public class Card {
     /** 동의어. '|'로 구분 */
     private String aliases;
     private String explanation;
+    /** 문제 출처(법령 조항, 공개 자료 URL 등). 직접 작성한 문제는 '자체 작성' */
+    private String source;
 
     protected Card() {}
 
@@ -27,6 +29,7 @@ public class Card {
     public String getPrompt() { return prompt; }
     public String getAnswer() { return answer; }
     public String getExplanation() { return explanation; }
+    public String getSource() { return source; }
 
     public List<String> acceptedAnswers() {
         var list = new java.util.ArrayList<String>();

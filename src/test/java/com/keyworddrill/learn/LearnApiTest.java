@@ -184,7 +184,23 @@ class LearnApiTest {
                 assertThat(prev).as("card %s and %s", prev, c.get("cardId")).isNull();
             }
         }
-        assertThat(all.size()).isGreaterThan(200);
+        assertThat(all.size()).isGreaterThanOrEqualTo(300);
+    }
+
+    @Test
+    void 모든_카드에_출처가_있고_법령_문제는_조항까지_적는다() throws Exception {
+        JsonNode all = game("mode=RECALL");
+        int law = 0;
+        for (JsonNode c : all) {
+            String src = c.get("source").asText();
+            assertThat(src).as("card %s", c.get("cardId")).isNotBlank();
+            if (!src.equals("자체 작성")) {
+                assertThat(src).contains("제2조").contains("국가법령정보센터");
+                assertThat(c.get("prompt").asText()).startsWith("[");
+                law++;
+            }
+        }
+        assertThat(law).isEqualTo(51);
     }
 
     private JsonNode game(String query) throws Exception {

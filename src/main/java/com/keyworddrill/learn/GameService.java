@@ -18,7 +18,7 @@ public class GameService {
      * answerHashes: 정규화한 정답·동의어의 SHA-256. 브라우저가 입력을 같은 방식으로 해시해 즉시 판정한다.
      */
     public record GameCard(Long cardId, Long topicId, String prompt, String keyword, int answerLength,
-                           List<String> answerHashes, boolean review) {}
+                           List<String> answerHashes, boolean review, String source) {}
 
     static final int MAX_CARDS = 400;
 
@@ -53,6 +53,6 @@ public class GameService {
                 mode == PlayMode.DICTATION ? c.getAnswer() : null,
                 c.getAnswer().length(),
                 c.acceptedAnswers().stream().map(KeywordGrader::hash).distinct().toList(),
-                due.contains(c.getId()))).toList();
+                due.contains(c.getId()), c.getSource())).toList();
     }
 }
