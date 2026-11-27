@@ -12,7 +12,14 @@
 ```
 - DB는 파일 H2(`./data/`)라 MySQL·Docker 없이 돈다. 초기화하려면 `data/` 폴더를 지운다.
 - 8GB 윈도우 노트북 기준으로 가볍게 잡았다: 앱 힙 256MB(`-Xmx256m`, SerialGC), Gradle 데몬 512MB, 데몬 끔. 실측 RSS 약 270MB.
-- 운영: `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (MySQL).
+- 운영: `SPRING_PROFILES_ACTIVE=prod`, `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` (PostgreSQL, 예: Neon 무료).
+- 마이그레이션을 H2·PostgreSQL 공용 문법으로 바꿨다. 예전 버전을 한 번 실행했다면 `data/` 폴더를 지우고 다시 실행한다.
+
+## 무료 배포 (Render + Neon)
+1. Neon에서 프로젝트를 만들고 연결 정보를 확인한다. `DB_URL=jdbc:postgresql://<host>/<db>?sslmode=require`, `DB_USERNAME`, `DB_PASSWORD`.
+2. Render에서 New → Web Service → GitLab 저장소 선택 → Runtime: Docker, Instance: Free.
+3. Environment에 위 3개 값을 넣고 배포한다. `PORT`는 Render가 넣어 준다.
+- 15분 동안 요청이 없으면 잠들고, 첫 요청에 약 1분 걸려 깬다. 데이터는 Neon에 있어서 사라지지 않는다.
 
 ## API
 | 메서드 | 경로 | 설명 |

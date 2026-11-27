@@ -17,7 +17,7 @@ spring:
   flyway:
     enabled: true
 server:
-  port: 8080
+  port: ${PORT:8080}
   tomcat:
     threads:
       max: 50
@@ -28,6 +28,11 @@ spring:
     activate:
       on-profile: prod
   datasource:
+    # Neon 등 PostgreSQL. 예: jdbc:postgresql://<host>/<db>?sslmode=require
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 3
+      # Neon 무료 플랜은 5분 쉬면 DB가 잠든다. 깨는 시간을 기다려 준다
+      connection-timeout: 20000
