@@ -17,8 +17,11 @@ public class LearnController {
     private final SessionService sessions;
     private final AnswerFacade answers;
     private final StatsService stats;
+    private final GameService games;
 
-    public LearnController(LearnerService learners, SessionService sessions, AnswerFacade answers, StatsService stats) {
+    public LearnController(LearnerService learners, SessionService sessions, AnswerFacade answers, StatsService stats,
+                           GameService games) {
+        this.games = games;
         this.learners = learners;
         this.sessions = sessions;
         this.answers = answers;
@@ -29,7 +32,8 @@ public class LearnController {
 
     public record AnswerRequest(
             @NotBlank @Pattern(regexp = "[0-9a-fA-F-]{36}", message = "UUID 형식이어야 합니다") String clientAttemptId,
-            @Size(max = 200) String input) {}
+            @Size(max = 200) String input,
+            @Pattern(regexp = "(?i)RECALL|DICTATION", message = "RECALL 또는 DICTATION") String mode) {}
 
     @PostMapping("/learners")
     @ResponseStatus(HttpStatus.CREATED)
@@ -48,7 +52,16 @@ public class LearnController {
     public AnswerResult answer(@RequestHeader("X-Learner-Id") String learnerId,
                                @PathVariable Long cardId,
                                @Valid @RequestBody AnswerRequest req) {
-        return answers.answer(learnerId, cardId, req.clientAttemptId(), req.input() == null ? "" : req.input());
+        return answers.answer(learnerId, cardId, req.clientAttemptId(), req.input() == null ? "" : req.input(),
+                PlayMode.parse(req.mode()));
+    }
+
+    /** 떨어지는 키워드 게임용 카드 풀. topicId가 없으면 시험 전체 */
+    @GetMapping("/game/cards")
+    public List<GameService.GameCard> gameCards(@RequestHeader("X-Learner-Id") String learnerId,
+                                                @RequestParam(required = false) Long topicId,
+                                                @RequestParam(defaultValue = "DICTATION") String mode) {
+        return games.cards(learnerId, topicId, PlayMode.parse(mode));
     }
 
     @GetMapping("/me/stats")

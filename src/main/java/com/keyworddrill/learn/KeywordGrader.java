@@ -2,6 +2,11 @@ package com.keyworddrill.learn;
 
 import org.springframework.stereotype.Component;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.text.Normalizer;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -30,7 +35,21 @@ public class KeywordGrader {
 
     static String normalize(String s) {
         if (s == null) return "";
-        return IGNORED.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
+        String nfc = Normalizer.normalize(s, Normalizer.Form.NFC);
+        return IGNORED.matcher(nfc.toLowerCase(Locale.ROOT)).replaceAll("");
+    }
+
+    /**
+     * 게임 화면이 정답 원문 없이 즉시 판정하도록 정규화한 정답의 SHA-256을 준다.
+     * 짧은 답은 사전 대입으로 풀릴 수 있다. 막으려는 것은 "개발자 도구에 정답이 그대로 보이는 것"까지다.
+     */
+    public static String hash(String answer) {
+        try {
+            byte[] d = MessageDigest.getInstance("SHA-256").digest(normalize(answer).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(d);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** 이웃한 두 글자 순서만 바뀐 경우(singelton ↔ singleton) */

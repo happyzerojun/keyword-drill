@@ -25,11 +25,11 @@ public class AnswerFacade {
         this.service = service;
     }
 
-    public AnswerResult answer(String learnerId, Long cardId, String clientAttemptId, String input) {
+    public AnswerResult answer(String learnerId, Long cardId, String clientAttemptId, String input, PlayMode mode) {
         RuntimeException last = null;
         for (int i = 1; i <= MAX_TRIES; i++) {
             try {
-                return service.answerOnce(learnerId, cardId, clientAttemptId, input);
+                return service.answerOnce(learnerId, cardId, clientAttemptId, input, mode);
             } catch (ObjectOptimisticLockingFailureException | DataIntegrityViolationException e) {
                 last = e;
                 log.info("answer retry {}/{} learner={} card={} cause={}", i, MAX_TRIES, learnerId, cardId,

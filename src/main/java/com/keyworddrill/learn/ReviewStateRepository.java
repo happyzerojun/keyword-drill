@@ -28,4 +28,8 @@ public interface ReviewStateRepository extends JpaRepository<ReviewState, Long> 
             order by r.wrongCount desc, r.correctCount asc
             """)
     List<ReviewState> findWeakest(@Param("learnerId") String learnerId, Pageable pageable);
+
+    /** 복습 시점이 된 카드 id 전체(게임 풀 구성용). 학습자당 카드 수가 작아 전체를 읽는다 */
+    @Query("select r.cardId from ReviewState r where r.learnerId = :learnerId and r.dueAt <= :now")
+    List<Long> findDueCardIds(@Param("learnerId") String learnerId, @Param("now") Instant now);
 }

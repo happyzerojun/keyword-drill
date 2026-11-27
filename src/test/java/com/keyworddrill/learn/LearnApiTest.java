@@ -97,7 +97,7 @@ class LearnApiTest {
     void 같은_제출이_동시에_10번_와도_기록은_1건() throws Exception {
         long cardId = 1L;
         String attemptId = UUID.randomUUID().toString();
-        runConcurrently(10, i -> answerFacade.answer(learner, cardId, attemptId, "원자성"));
+        runConcurrently(10, i -> answerFacade.answer(learner, cardId, attemptId, "원자성", PlayMode.RECALL));
         assertThat(attempts.countByLearnerIdAndCardId(learner, cardId)).isEqualTo(1);
         var state = reviewStates.findByLearnerIdAndCardId(learner, cardId).orElseThrow();
         assertThat(state.getCorrectCount()).isEqualTo(1);
@@ -106,7 +106,7 @@ class LearnApiTest {
     @Test
     void 같은_카드에_서로_다른_제출_10건이_동시에_와도_갱신이_사라지지_않는다() throws Exception {
         long cardId = 2L;
-        List<Throwable> failures = runConcurrently(10, i -> answerFacade.answer(learner, cardId, UUID.randomUUID().toString(), "일관성"));
+        List<Throwable> failures = runConcurrently(10, i -> answerFacade.answer(learner, cardId, UUID.randomUUID().toString(), "일관성", PlayMode.RECALL));
         long recorded = attempts.countByLearnerIdAndCardId(learner, cardId);
         var state = reviewStates.findByLearnerIdAndCardId(learner, cardId).orElseThrow();
         // 재시도 한도를 넘긴 요청은 409로 실패할 수 있다. 성공한 만큼은 정확히 반영돼야 한다
@@ -125,6 +125,59 @@ class LearnApiTest {
                 .andExpect(jsonPath("$.weakest[0].answer").value("일관성"));
     }
 
+    @Test
+    void 받아쓰기로_맞히면_기록만_남고_복습_일정은_안_생긴다() throws Exception {
+        String attemptId = UUID.randomUUID().toString();
+        answer(1L, attemptId, "원자성", "DICTATION")
+                .andExpect(jsonPath("$.result").value("CORRECT"))
+                .andExpect(jsonPath("$.nextDueAt").doesNotExist());
+        assertThat(attempts.countByLearnerIdAndCardId(learner, 1L)).isEqualTo(1);
+        assertThat(reviewStates.findByLearnerIdAndCardId(learner, 1L)).isEmpty();
+        // 상태가 없어도 재전송은 처음 결과를 돌려준다(예전엔 여기서 500)
+        answer(1L, attemptId, "원자성", "DICTATION").andExpect(jsonPath("$.replayed").value(true));
+    }
+
+    @Test
+    void 받아쓰기에서_놓친_키워드는_10분_뒤_게임_풀_맨_앞에_복습으로_온다() throws Exception {
+        answer(2L, UUID.randomUUID().toString(), "", "DICTATION").andExpect(jsonPath("$.result").value("WRONG"));
+        clock.advance(Duration.ofMinutes(11));
+        JsonNode pool = game("topicId=1&mode=DICTATION");
+        assertThat(pool.get(0).get("cardId").asLong()).isEqualTo(2L);
+        assertThat(pool.get(0).get("review").asBoolean()).isTrue();
+    }
+
+    @Test
+    void 게임_풀은_떠올리기_모드에서_정답_원문을_주지_않고_해시만_준다() throws Exception {
+        JsonNode recall = game("mode=RECALL");
+        assertThat(recall.size()).isEqualTo(37);
+        assertThat(recall.get(0).get("keyword").isNull()).isTrue();
+        JsonNode atom = game("topicId=1&mode=RECALL").findParents("cardId").stream()
+                .filter(n -> n.get("cardId").asLong() == 1L).findFirst().orElseThrow();
+        // 브라우저는 입력을 같은 규칙으로 정규화해 이 값과 비교한다
+        assertThat(atom.get("answerHashes").get(0).asText()).isEqualTo(KeywordGrader.hash(" 원 자 성 "));
+
+        JsonNode dictation = game("topicId=1&mode=DICTATION");
+        assertThat(dictation.get(0).get("keyword").asText()).isNotBlank();
+        mvc.perform(get("/api/game/cards?mode=HARD").header("X-Learner-Id", learner))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_MODE"));
+    }
+
+    @Test
+    void 정답률은_떠올리기만_센다() throws Exception {
+        answer(1L, UUID.randomUUID().toString(), "원자성", "DICTATION");
+        answer(2L, UUID.randomUUID().toString(), "틀린답", "RECALL");
+        mvc.perform(get("/api/me/stats").header("X-Learner-Id", learner))
+                .andExpect(jsonPath("$.totalAttempts").value(2))
+                .andExpect(jsonPath("$.topics[0].attempts").value(1))
+                .andExpect(jsonPath("$.topics[0].accuracyPercent").value(0));
+    }
+
+    private JsonNode game(String query) throws Exception {
+        String body = mvc.perform(get("/api/game/cards?" + query).header("X-Learner-Id", learner))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return om.readTree(body);
+    }
+
     private JsonNode session(long topicId, int size) throws Exception {
         String body = mvc.perform(get("/api/topics/" + topicId + "/session?size=" + size).header("X-Learner-Id", learner))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -132,9 +185,13 @@ class LearnApiTest {
     }
 
     private org.springframework.test.web.servlet.ResultActions answer(long cardId, String attemptId, String input) throws Exception {
+        return answer(cardId, attemptId, input, null);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions answer(long cardId, String attemptId, String input, String mode) throws Exception {
         return mvc.perform(post("/api/cards/" + cardId + "/answers").header("X-Learner-Id", learner)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(om.writeValueAsString(new LearnController.AnswerRequest(attemptId, input))))
+                        .content(om.writeValueAsString(new LearnController.AnswerRequest(attemptId, input, mode))))
                 .andExpect(status().isOk());
     }
 

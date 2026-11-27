@@ -35,7 +35,7 @@ public class AnswerService {
     }
 
     @Transactional
-    public AnswerResult answerOnce(String learnerId, Long cardId, String clientAttemptId, String input) {
+    public AnswerResult answerOnce(String learnerId, Long cardId, String clientAttemptId, String input, PlayMode mode) {
         learners.require(learnerId);
         Card card = cards.findById(cardId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "CARD_NOT_FOUND", "없는 문제입니다."));
@@ -46,18 +46,23 @@ public class AnswerService {
             if (!previous.get().getCardId().equals(cardId)) {
                 throw new ApiException(HttpStatus.CONFLICT, "ATTEMPT_ID_REUSED", "다른 문제에 이미 쓴 제출 id입니다.");
             }
-            ReviewState state = reviewStates.findByLearnerIdAndCardId(learnerId, cardId).orElseThrow();
+            // 받아쓰기에서 맞힌 경우엔 복습 상태가 없을 수 있다
+            ReviewState state = reviewStates.findByLearnerIdAndCardId(learnerId, cardId).orElse(null);
             return toResult(card, previous.get().getResult(), state, true);
         }
 
         Instant now = Instant.now(clock);
         GradeResult result = grader.grade(input, card.acceptedAnswers());
 
-        ReviewState state = reviewStates.findByLearnerIdAndCardId(learnerId, cardId)
-                .orElseGet(() -> ReviewState.first(learnerId, cardId, now));
-        state.apply(result, now);
-        reviewStates.save(state);
-        attempts.save(new Attempt(learnerId, cardId, clientAttemptId, input, result, now));
+        var existing = reviewStates.findByLearnerIdAndCardId(learnerId, cardId);
+        ReviewState state = existing.orElse(null);
+        // 받아쓰기는 보고 쓰는 것이라 맞혀도 일정을 늘리지 않는다. 놓쳤을 때만 복습 대상으로 잡는다
+        if (mode == PlayMode.RECALL || !result.passed()) {
+            state = existing.orElseGet(() -> ReviewState.first(learnerId, cardId, now));
+            state.apply(result, now);
+            reviewStates.save(state);
+        }
+        attempts.save(new Attempt(learnerId, cardId, clientAttemptId, input, result, mode, now));
         // 제약 위반·버전 충돌을 여기서 터뜨려 Facade가 재시도할 수 있게 한다
         reviewStates.flush();
         return toResult(card, result, state, false);
@@ -65,6 +70,6 @@ public class AnswerService {
 
     private static AnswerResult toResult(Card card, GradeResult result, ReviewState state, boolean replayed) {
         return new AnswerResult(card.getId(), result, card.getAnswer(), card.getExplanation(),
-                state.getIntervalDays(), state.getDueAt(), replayed);
+                state == null ? 0 : state.getIntervalDays(), state == null ? null : state.getDueAt(), replayed);
     }
 }

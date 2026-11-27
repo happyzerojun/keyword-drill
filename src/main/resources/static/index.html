@@ -2,151 +2,400 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>키워드 드릴 · 정보처리기사 실기</title>
 <style>
-  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e3e1da; --ok:#1f7a4d; --warn:#a86b00; --bad:#b3261e; --accent:#2b4acb; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1f1f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#33322f; --ok:#5fc48f; --warn:#e0a63a; --bad:#ef6a60; --accent:#8ea2ff; } }
+  :root {
+    --bg:#f3f1ea; --paper:#fffdf7; --ink:#1d1d1b; --muted:#6b6a65; --line:#e3dfd2; --rule:#e9e4d6;
+    --ok:#1f7a4d; --bad:#c0392b; --accent:#2b4acb; --accent-ink:#fff; --chip:#ffffff; --chip-review:#fff4d6; --shadow:0 2px 0 rgba(0,0,0,.08);
+  }
+  @media (prefers-color-scheme: dark) { :root {
+    --bg:#141413; --paper:#1c1c1a; --ink:#ecebe6; --muted:#a3a29b; --line:#34332f; --rule:#252421;
+    --ok:#5fc48f; --bad:#ef6a60; --accent:#8ea2ff; --accent-ink:#10132a; --chip:#262624; --chip-review:#3a3220; --shadow:0 2px 0 rgba(0,0,0,.4);
+  } }
   * { box-sizing:border-box; }
+  html, body { height:100%; }
   body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
-  main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
-  h1 { font-size:20px; margin:0 0 4px; } .sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
-  .topics { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
-  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:12px 14px; cursor:pointer; }
-  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
-  button:disabled { opacity:.5; cursor:default; }
-  .topic small { display:block; color:var(--muted); margin-top:2px; }
-  .hud { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; margin-bottom:12px; }
-  .combo { color:var(--accent); font-weight:700; }
-  .prompt { font-size:18px; line-height:1.55; min-height:84px; }
-  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); margin-bottom:10px; }
-  .row { display:flex; gap:8px; margin-top:14px; }
-  input[type=text] { flex:1; font:inherit; font-size:18px; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); min-width:0; }
-  .feedback { margin-top:14px; padding:12px; border-radius:10px; border:1px solid var(--line); display:none; }
-  .feedback.CORRECT { border-color:var(--ok); } .feedback.TYPO { border-color:var(--warn); } .feedback.WRONG { border-color:var(--bad); }
-  .feedback strong.CORRECT { color:var(--ok); } .feedback strong.TYPO { color:var(--warn); } .feedback strong.WRONG { color:var(--bad); }
+  main { max-width:760px; margin:0 auto; padding:16px 16px 24px; }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:var(--muted); margin:0 0 16px; font-size:14px; line-height:1.5; }
+  .panel { background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:14px; }
+  .label { font-size:13px; color:var(--muted); margin:0 0 8px; }
+  .seg { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--chip); color:var(--ink); padding:10px 14px; cursor:pointer; }
+  button.on, button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); }
+  button small { display:block; font-size:12px; opacity:.75; margin-top:2px; }
+  .start { width:100%; padding:14px; font-size:17px; font-weight:700; }
   .muted { color:var(--muted); font-size:14px; }
+  .hidden { display:none !important; }
+
+  /* 게임 화면 */
+  #game { display:flex; flex-direction:column; height:calc(100dvh - 32px); min-height:420px; }
+  .hud { display:flex; align-items:center; gap:14px; font-size:14px; color:var(--muted); padding:0 2px 8px; }
+  .hud b { color:var(--ink); font-size:18px; font-variant-numeric:tabular-nums; }
+  .hud .grow { flex:1; }
+  .hearts { letter-spacing:2px; color:var(--bad); font-size:16px; }
+  .mult { color:var(--accent); font-weight:700; }
+  .field { position:relative; flex:1; overflow:hidden; border:1px solid var(--line); border-radius:12px;
+    background:repeating-linear-gradient(to bottom, var(--paper) 0 31px, var(--rule) 31px 32px); }
+  .field::after { content:""; position:absolute; left:0; right:0; bottom:0; height:3px; background:var(--bad); opacity:.55; }
+  .field.hit::after { opacity:1; height:6px; }
+  .drop { position:absolute; top:0; left:0; will-change:transform; background:var(--chip); border:1px solid var(--line);
+    border-radius:10px; padding:6px 10px; box-shadow:var(--shadow); max-width:min(300px, 70%); }
+  .drop.review { background:var(--chip-review); }
+  .drop .kw { font-weight:700; font-size:18px; white-space:nowrap; }
+  .drop .desc { font-size:12px; color:var(--muted); line-height:1.35; margin-top:2px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .drop.recall .desc { font-size:14px; color:var(--ink); -webkit-line-clamp:4; }
+  .drop .len { font-size:12px; color:var(--accent); margin-top:4px; letter-spacing:1px; }
+  .drop .badge { font-size:11px; color:var(--muted); }
+  .drop.target { border-color:var(--accent); }
+  .pop { position:absolute; pointer-events:none; font-weight:800; color:var(--ok); font-size:18px; animation:rise .8s ease-out forwards; }
+  .pop.miss { color:var(--bad); }
+  @keyframes rise { from { opacity:1; transform:translateY(0) scale(1); } to { opacity:0; transform:translateY(-46px) scale(1.25); } }
+  .burst { animation:burst .25s ease-out forwards; }
+  @keyframes burst { to { opacity:0; transform:var(--t) scale(1.35); } }
+  .levelup { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:28px; font-weight:800; color:var(--accent); pointer-events:none; animation:fade 1.2s ease-out forwards; }
+  @keyframes fade { 0% { opacity:0; } 20% { opacity:1; } 100% { opacity:0; } }
+  .overlay { position:absolute; inset:0; display:flex; flex-direction:column; gap:10px; align-items:center; justify-content:center; background:color-mix(in srgb, var(--paper) 85%, transparent); text-align:center; padding:16px; }
+  .typebar { display:flex; gap:8px; padding-top:10px; }
+  .typebar input { flex:1; min-width:0; font:inherit; font-size:20px; padding:12px; border-radius:10px; border:2px solid var(--line); background:var(--paper); color:var(--ink); }
+  .typebar input:focus { outline:none; border-color:var(--accent); }
+  .typebar input.shake { animation:shake .25s; border-color:var(--bad); }
+  @keyframes shake { 25% { transform:translateX(-6px); } 75% { transform:translateX(6px); } }
+
+  /* 결과 */
+  .big { font-size:40px; font-weight:800; margin:4px 0; font-variant-numeric:tabular-nums; }
+  .grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0; text-align:center; }
+  .grid3 div { border:1px solid var(--line); border-radius:10px; padding:8px; } .grid3 b { display:block; font-size:20px; }
+  .missed li { margin-bottom:8px; line-height:1.45; } .missed b { color:var(--bad); }
+  .row { display:flex; gap:8px; margin-top:14px; } .row button { flex:1; }
   table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
-  .hidden { display:none; }
+  @media (prefers-reduced-motion: reduce) { .pop, .burst, .levelup, .typebar input.shake { animation-duration:.01s; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>키워드 드릴</h1>
-  <p class="sub">정보처리기사 실기 핵심 키워드를 설명만 보고 적어 보세요. 틀린 건 10분 뒤, 맞힌 건 1일·6일 뒤 다시 나옵니다.</p>
-
-  <section id="home" class="panel">
-    <div class="topics" id="topics"></div>
-    <p class="muted" id="today"></p>
+  <section id="home">
+    <h1>키워드 드릴</h1>
+    <p class="sub">정보처리기사 실기 핵심 키워드가 위에서 떨어집니다. 바닥에 닿기 전에 받아 적으세요. 놓친 키워드는 10분 뒤 복습으로 먼저 나옵니다.</p>
+    <div class="panel">
+      <p class="label">모드</p>
+      <div class="seg" id="modes">
+        <button data-mode="DICTATION" class="on">받아쓰기<small>떨어지는 키워드를 그대로 적기</small></button>
+        <button data-mode="RECALL">떠올리기<small>설명만 보고 키워드 적기 · 실전형</small></button>
+      </div>
+      <p class="label">범위</p>
+      <div class="seg" id="topics"><button data-topic="" class="on">전체</button></div>
+      <button class="primary start" id="startBtn">시작</button>
+      <p class="muted" id="today" style="margin:12px 0 0"></p>
+    </div>
+    <div class="panel hidden" id="statsPanel">
+      <p class="label">떠올리기 정답률 (받아쓰기는 보고 쓰는 거라 빼고 셉니다)</p>
+      <div id="stats"></div>
+    </div>
   </section>
 
-  <section id="play" class="panel hidden">
-    <div class="hud"><span id="progress"></span><span>점수 <b id="score">0</b><span class="combo" id="combo"></span></span></div>
-    <span class="tag" id="kind"></span>
-    <div class="prompt" id="prompt"></div>
-    <div class="muted" id="hint"></div>
-    <form class="row" id="form" autocomplete="off">
-      <input type="text" id="answer" placeholder="키워드 입력 후 Enter" maxlength="200">
-      <button class="primary" id="submit">제출</button>
-    </form>
-    <div class="feedback" id="feedback"></div>
+  <section id="game" class="hidden">
+    <div class="hud">
+      <span>점수 <b id="score">0</b></span>
+      <span class="mult" id="mult"></span>
+      <span class="grow"></span>
+      <span>Lv <b id="level">1</b></span>
+      <span class="hearts" id="hearts" aria-label="남은 기회"></span>
+    </div>
+    <div class="field" id="field">
+      <div class="overlay hidden" id="pause">
+        <b style="font-size:22px">일시정지</b>
+        <span class="muted">Esc 또는 아래 버튼으로 이어 하기</span>
+        <div class="row" style="width:min(320px,100%)"><button class="primary" id="resumeBtn">이어 하기</button><button id="quitBtn">그만하기</button></div>
+      </div>
+    </div>
+    <div class="typebar">
+      <input id="type" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" placeholder="키워드 입력 후 Enter 또는 스페이스" enterkeyhint="done">
+      <button id="pauseBtn" aria-label="일시정지">Ⅱ</button>
+    </div>
   </section>
 
-  <section id="done" class="panel hidden">
-    <h2 style="margin-top:0;font-size:18px">세션 끝</h2>
-    <p id="summary"></p>
-    <div id="stats"></div>
-    <div class="row"><button class="primary" id="again">다른 주제 풀기</button></div>
+  <section id="over" class="hidden">
+    <div class="panel">
+      <p class="label" id="overTitle">게임 끝</p>
+      <div class="big" id="finalScore">0</div>
+      <p class="muted" id="bestLine"></p>
+      <div class="grid3">
+        <div><b id="cleared">0</b><span class="muted">받아 적음</span></div>
+        <div><b id="maxCombo">0</b><span class="muted">최대 연속</span></div>
+        <div><b id="reachedLevel">1</b><span class="muted">도달 레벨</span></div>
+      </div>
+      <div id="missedBox"></div>
+      <div class="row"><button class="primary" id="againBtn">다시 하기</button><button id="homeBtn">처음으로</button></div>
+    </div>
   </section>
 </main>
 <script>
 const EXAM = 'IPE_PRACTICAL';
 const $ = id => document.getElementById(id);
-let learnerId = null, queue = [], idx = 0, score = 0, combo = 0, correct = 0, waitingNext = false;
+const LIVES = 3, CLEARS_PER_LEVEL = 8;
+// 모드별 난이도: 받아쓰기는 짧은 키워드라 많이·빠르게, 떠올리기는 긴 설명을 읽어야 하니 적게·느리게
+const TUNING = {
+  DICTATION: { fallSec: 10, spawnSec: 2.4, maxOnField: 5, speedUp: 0.12, spawnDown: 0.09 },
+  RECALL:    { fallSec: 20, spawnSec: 7.0, maxOnField: 2, speedUp: 0.08, spawnDown: 0.06 },
+};
 
-function readId() { try { return localStorage.getItem('learnerId'); } catch { return null; } }
-function saveId(v) { try { localStorage.setItem('learnerId', v); } catch {} }
+let learnerId = null, mode = 'DICTATION', topicId = '', topicNames = {};
+let g = null; // 진행 중인 게임 상태
 
+/* ---------- 서버 ---------- */
+function readLs(k) { try { return localStorage.getItem(k); } catch { return null; } }
+function writeLs(k, v) { try { localStorage.setItem(k, v); } catch {} }
 async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(learnerId ? { 'X-Learner-Id': learnerId } : {}), ...(opts.headers || {}) } });
-  const body = res.status === 204 ? null : await res.json();
-  if (!res.ok) { const err = new Error(body?.message || res.statusText); err.code = body?.code; throw err; }
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(learnerId ? { 'X-Learner-Id': learnerId } : {}) } });
+  const body = res.status === 204 ? null : await res.json().catch(() => null);
+  if (!res.ok) { const e = new Error(body?.message || res.statusText); e.code = body?.code; e.status = res.status; throw e; }
   return body;
 }
 async function ensureLearner(force) {
-  learnerId = force ? null : readId();
-  if (!learnerId) { learnerId = (await api('/api/learners', { method: 'POST' })).learnerId; saveId(learnerId); }
+  learnerId = force ? null : readLs('learnerId');
+  if (!learnerId) { learnerId = (await api('/api/learners', { method: 'POST' })).learnerId; writeLs('learnerId', learnerId); }
 }
 async function withLearner(fn) {
   try { return await fn(); }
   catch (e) { if (e.code === 'LEARNER_NOT_FOUND') { await ensureLearner(true); return await fn(); } throw e; }
 }
+// 기록 전송은 게임을 멈추지 않게 뒤에서 보낸다. 같은 clientAttemptId로 재시도하므로 두 번 저장되지 않는다
+async function record(item, input) {
+  const body = JSON.stringify({ clientAttemptId: item.attemptId, input, mode });
+  for (let i = 0; i < 3; i++) {
+    try { return await api(`/api/cards/${item.card.cardId}/answers`, { method: 'POST', body }); }
+    catch (e) { if (e.status && e.status < 500 && e.status !== 409) return null; await new Promise(r => setTimeout(r, 800 * (i + 1))); }
+  }
+  return null;
+}
 
+/* ---------- 채점: 서버 KeywordGrader.normalize와 같은 규칙 ---------- */
+function normalize(s) { return s.normalize('NFC').toLowerCase().replace(/[\s\-_.()·,'"]/g, ''); }
+async function sha256(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/* ---------- 홈 ---------- */
 async function home() {
   show('home');
   const exam = await api('/api/exams/' + EXAM);
-  $('topics').innerHTML = '';
+  const box = $('topics');
+  box.querySelectorAll('[data-topic]:not([data-topic=""])').forEach(b => b.remove());
   exam.topics.forEach(t => {
-    const b = document.createElement('button'); b.className = 'topic';
-    b.innerHTML = `${t.name}<small>${t.cardCount}문제</small>`;
-    b.onclick = () => start(t.id);
-    $('topics').appendChild(b);
+    topicNames[t.id] = t.name;
+    const b = document.createElement('button'); b.dataset.topic = t.id; b.textContent = t.name;
+    box.appendChild(b);
   });
+  selectIn('topics', 'topic', topicId);
   const s = await withLearner(() => api('/api/me/stats'));
-  $('today').textContent = s.totalAttempts ? `지난 24시간 ${s.last24h}문제, 누적 ${s.totalAttempts}문제 풀었어요.` : '주제를 골라 시작하세요. 한 세션은 최대 10문제예요.';
+  $('today').textContent = s.totalAttempts ? `지난 24시간 ${s.last24h}개, 누적 ${s.totalAttempts}개를 받아 적었어요.` : 'PC는 키보드로, 휴대폰은 화면 아래 입력칸으로 합니다.';
+  if (s.topics.length) {
+    $('statsPanel').classList.remove('hidden');
+    const rows = s.topics.map(t => `<tr><td>${esc(t.topicName)}</td><td>${t.passed}/${t.attempts}</td><td>${t.accuracyPercent}%</td></tr>`).join('');
+    const weak = s.weakest.map(w => `<li>${esc(w.answer)} <span class="muted">(놓침 ${w.wrongCount}회)</span></li>`).join('');
+    $('stats').innerHTML = `<table><tr><th>주제</th><th>맞힘</th><th>정답률</th></tr>${rows}</table>` + (weak ? `<p class="label" style="margin-top:12px">자주 놓친 키워드</p><ul>${weak}</ul>` : '');
+  }
 }
+function selectIn(boxId, key, value) { $(boxId).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset[key] === String(value))); }
+$('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.mode; selectIn('modes', 'mode', mode); };
+$('topics').onclick = e => { const b = e.target.closest('button'); if (!b) return; topicId = b.dataset.topic; selectIn('topics', 'topic', topicId); };
+$('startBtn').onclick = () => startGame().catch(err => { $('today').textContent = '시작하지 못했어요: ' + err.message; });
 
-async function start(topicId) {
-  queue = await withLearner(() => api(`/api/topics/${topicId}/session?size=10`));
-  if (!queue.length) { alertBox('이 주제는 지금 복습할 카드가 없어요. 내일 다시 오세요.'); return; }
-  idx = 0; score = 0; combo = 0; correct = 0; show('play'); render();
-}
-function alertBox(msg) { $('today').textContent = msg; }
-
-function render() {
-  const c = queue[idx]; waitingNext = false;
-  $('progress').textContent = `${idx + 1} / ${queue.length}`;
-  $('score').textContent = score; $('combo').textContent = combo > 1 ? ` · ${combo}콤보` : '';
-  $('kind').textContent = c.review ? '복습' : '새 문제';
-  $('prompt').textContent = c.prompt;
-  $('hint').textContent = `정답 ${c.answerLength}글자`;
-  $('feedback').style.display = 'none';
-  $('answer').value = ''; $('answer').disabled = false; $('submit').textContent = '제출'; $('answer').focus();
-}
-
-$('form').onsubmit = async ev => {
-  ev.preventDefault();
-  if (waitingNext) { next(); return; }
-  const c = queue[idx];
-  $('submit').disabled = true;
+/* ---------- 게임 ---------- */
+async function startGame() {
+  $('startBtn').disabled = true;
   try {
-    const r = await api(`/api/cards/${c.cardId}/answers`, { method: 'POST', body: JSON.stringify({ clientAttemptId: crypto.randomUUID(), input: $('answer').value }) });
-    if (r.result !== 'WRONG') { correct++; combo++; score += 10 + Math.min(combo - 1, 5) * 2; } else { combo = 0; }
-    const label = { CORRECT: '정답', TYPO: '오타 한 글자, 정답 처리', WRONG: '오답' }[r.result];
-    const when = r.result === 'WRONG' ? '10분 뒤 다시 나와요' : `${r.intervalDays}일 뒤 복습`;
-    const fb = $('feedback'); fb.className = 'feedback ' + r.result; fb.style.display = 'block';
-    fb.innerHTML = `<strong class="${r.result}">${label}</strong> · 정답: <b>${escapeHtml(r.answer)}</b><div class="muted">${escapeHtml(r.explanation)} (${when})</div>`;
-    $('score').textContent = score; $('combo').textContent = combo > 1 ? ` · ${combo}콤보` : '';
-    $('answer').disabled = true; $('submit').textContent = '다음 (Enter)'; waitingNext = true;
-  } catch (e) { $('feedback').style.display = 'block'; $('feedback').textContent = e.message; }
-  finally { $('submit').disabled = false; $('submit').focus(); }
-};
-
-function next() { idx++; if (idx < queue.length) render(); else finish(); }
-
-async function finish() {
-  show('done');
-  $('summary').textContent = `${queue.length}문제 중 ${correct}개 정답, 점수 ${score}점.`;
-  const s = await api('/api/me/stats');
-  const rows = s.topics.map(t => `<tr><td>${escapeHtml(t.topicName)}</td><td>${t.passed}/${t.attempts}</td><td>${t.accuracyPercent}%</td></tr>`).join('');
-  const weak = s.weakest.map(w => `<li>${escapeHtml(w.answer)} <span class="muted">(틀림 ${w.wrongCount}회)</span></li>`).join('');
-  $('stats').innerHTML = `<table><tr><th>주제</th><th>맞힘</th><th>정답률</th></tr>${rows}</table>` + (weak ? `<p class="muted" style="margin-top:14px">자주 틀린 키워드</p><ul>${weak}</ul>` : '');
+    const q = new URLSearchParams({ mode }); if (topicId) q.set('topicId', topicId);
+    const cards = await withLearner(() => api('/api/game/cards?' + q));
+    if (!cards.length) throw new Error('카드가 없어요');
+    g = { cards, next: 0, items: [], score: 0, lives: LIVES, combo: 0, maxCombo: 0, cleared: 0, level: 1,
+          spawnIn: 0.3, last: 0, paused: false, over: false, missed: [], pending: [], t: TUNING[mode] };
+    $('field').querySelectorAll('.drop,.pop,.levelup').forEach(n => n.remove());
+    $('pause').classList.add('hidden');
+    show('game'); hud();
+    $('type').value = ''; $('type').focus();
+    g.last = performance.now(); requestAnimationFrame(tick);
+  } finally { $('startBtn').disabled = false; }
 }
-$('again').onclick = home;
 
-function show(id) { ['home','play','done'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
-function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+function speedFactor() { return 1 + g.t.speedUp * (g.level - 1); }
+function spawnGap() { return Math.max(0.9, g.t.spawnSec * Math.pow(1 - g.t.spawnDown, g.level - 1)); }
+
+function nextCard() {
+  // 화면에 이미 있는 카드는 건너뛴다. 다 돌면 섞어서 다시(복습 카드는 처음 한 바퀴에 앞쪽에 있음)
+  for (let tries = 0; tries < g.cards.length; tries++) {
+    if (g.next >= g.cards.length) { g.next = 0; shuffle(g.cards); }
+    const c = g.cards[g.next++];
+    if (!g.items.some(it => it.card.cardId === c.cardId)) return c;
+  }
+  return null;
+}
+
+function spawn() {
+  const card = nextCard(); if (!card) return;
+  const el = document.createElement('div');
+  el.className = 'drop' + (mode === 'RECALL' ? ' recall' : '') + (card.review ? ' review' : '');
+  const badge = card.review ? '<div class="badge">복습</div>' : '';
+  el.innerHTML = mode === 'DICTATION'
+    ? `${badge}<div class="kw">${esc(card.keyword)}</div><div class="desc">${esc(card.prompt)}</div>`
+    : `${badge}<div class="desc">${esc(card.prompt)}</div><div class="len">${'□'.repeat(Math.min(card.answerLength, 20))} ${card.answerLength}글자</div>`;
+  const field = $('field');
+  el.style.visibility = 'hidden'; field.appendChild(el);
+  const w = el.offsetWidth, h = el.offsetHeight, fw = field.clientWidth;
+  // 겹침을 줄이려고 기존 카드와 가로로 가장 먼 자리를 몇 번 뽑아 고른다
+  let best = 0, bestGap = -1;
+  for (let i = 0; i < 6; i++) {
+    const x = Math.random() * Math.max(1, fw - w - 8) + 4;
+    const gap = Math.min(...g.items.filter(it => it.y < 120).map(it => Math.abs(it.x - x)), 9999);
+    if (gap > bestGap) { bestGap = gap; best = x; }
+  }
+  const item = { card, el, x: best, y: -h, h, attemptId: crypto.randomUUID(), born: performance.now() };
+  el.style.transform = `translate(${item.x}px, ${item.y}px)`; el.style.visibility = '';
+  g.items.push(item);
+}
+
+function tick(now) {
+  if (!g || g.over) return;
+  const dt = Math.min(0.05, (now - g.last) / 1000); g.last = now;
+  if (!g.paused) {
+    const fh = $('field').clientHeight;
+    const v = (fh / g.t.fallSec) * speedFactor();
+    g.spawnIn -= dt;
+    if (g.spawnIn <= 0 && g.items.length < g.t.maxOnField) { spawn(); g.spawnIn = spawnGap(); }
+    if (g.items.length === 0 && g.spawnIn > 0.6) g.spawnIn = 0.6; // 빈 화면에서 오래 기다리지 않게
+    let lowest = null;
+    for (const it of [...g.items]) {
+      it.y += v * dt;
+      if (it.y + it.h >= fh) { miss(it); continue; }
+      it.el.style.transform = `translate(${it.x}px, ${it.y}px)`;
+      if (!lowest || it.y > lowest.y) lowest = it;
+    }
+    g.items.forEach(it => it.el.classList.toggle('target', it === lowest));
+  }
+  requestAnimationFrame(tick);
+}
+
+function removeItem(it) { g.items = g.items.filter(x => x !== it); }
+
+function miss(it) {
+  if (g.over) return;
+  removeItem(it); it.el.remove();
+  g.combo = 0; g.lives--;
+  const f = $('field'); f.classList.add('hit'); setTimeout(() => f.classList.remove('hit'), 180);
+  floatText('놓침', it.x, f.clientHeight - 40, true);
+  const entry = { card: it.card, answer: it.card.keyword, explanation: it.card.prompt };
+  g.missed.push(entry);
+  // 놓친 것도 "틀림"으로 기록 → 서버가 10분 뒤 복습으로 잡는다. 떠올리기 모드 정답은 응답에서 받는다
+  g.pending.push(record(it, '').then(r => { if (r) { entry.answer = r.answer; entry.explanation = r.explanation; } }));
+  hud();
+  if (g.lives <= 0) gameOver();
+}
+
+async function submit() {
+  if (!g || g.paused || g.over) return false;
+  const raw = $('type').value; const n = normalize(raw);
+  if (!n) return false;
+  const h = await sha256(n);
+  // 바닥에 가까운 카드부터 맞는지 본다
+  const hit = [...g.items].sort((a, b) => b.y - a.y).find(it => it.card.answerHashes.includes(h));
+  if (!hit) return false;
+  removeItem(hit);
+  const fh = $('field').clientHeight;
+  g.combo++; g.maxCombo = Math.max(g.maxCombo, g.combo); g.cleared++;
+  const height = Math.max(0, 1 - (hit.y + hit.h) / fh);          // 높이 있을 때 잡을수록 가산
+  const base = (mode === 'RECALL' ? 30 : 10) + Math.min(hit.card.answerLength, 12);
+  const gained = Math.round(base * (1 + height) * mult());
+  g.score += gained;
+  floatText('+' + gained, hit.x, hit.y);
+  hit.el.style.setProperty('--t', hit.el.style.transform); hit.el.classList.add('burst');
+  setTimeout(() => hit.el.remove(), 260);
+  record(hit, raw);
+  if (g.cleared % CLEARS_PER_LEVEL === 0) levelUp();
+  $('type').value = '';
+  hud();
+  return true;
+}
+function mult() { return Math.min(3, 1 + Math.floor(g.combo / 5) * 0.5); }
+
+function levelUp() {
+  g.level++;
+  if (g.level % 3 === 0 && g.lives < LIVES) g.lives++; // 3레벨마다 기회 하나 회복
+  const d = document.createElement('div'); d.className = 'levelup'; d.textContent = `Lv ${g.level}`;
+  $('field').appendChild(d); setTimeout(() => d.remove(), 1200);
+}
+
+function floatText(text, x, y, bad) {
+  const p = document.createElement('div'); p.className = 'pop' + (bad ? ' miss' : '');
+  p.textContent = text; p.style.left = x + 'px'; p.style.top = Math.max(0, y) + 'px';
+  $('field').appendChild(p); setTimeout(() => p.remove(), 800);
+}
+
+function hud() {
+  $('score').textContent = g.score; $('level').textContent = g.level;
+  $('hearts').textContent = '♥'.repeat(Math.max(0, g.lives)) + '♡'.repeat(Math.max(0, LIVES - g.lives));
+  const m = mult(); $('mult').textContent = g.combo >= 2 ? `${g.combo}연속${m > 1 ? ' ×' + m : ''}` : '';
+}
+
+function setPaused(p) {
+  if (!g || g.over) return;
+  g.paused = p; $('pause').classList.toggle('hidden', !p);
+  if (!p) { g.last = performance.now(); $('type').focus(); }
+}
+
+async function gameOver() {
+  g.over = true;
+  g.items.forEach(it => it.el.remove()); g.items = [];
+  const key = `best:${mode}`; const prev = Number(readLs(key) || 0);
+  if (g.score > prev) writeLs(key, String(g.score));
+  show('over');
+  $('overTitle').textContent = (mode === 'RECALL' ? '떠올리기' : '받아쓰기') + (topicId ? ` · ${topicNames[topicId]}` : ' · 전체');
+  $('finalScore').textContent = g.score;
+  $('bestLine').textContent = g.score > prev ? (prev ? `최고 기록 경신! (이전 ${prev})` : '첫 기록이에요') : `최고 기록 ${prev}`;
+  $('cleared').textContent = g.cleared; $('maxCombo').textContent = g.maxCombo; $('reachedLevel').textContent = g.level;
+  $('missedBox').innerHTML = '<p class="muted">기록 저장 중…</p>';
+  await Promise.race([Promise.allSettled(g.pending), new Promise(r => setTimeout(r, 4000))]);
+  const seen = new Set();
+  const list = g.missed.filter(m => !seen.has(m.card.cardId) && seen.add(m.card.cardId))
+    .map(m => `<li><b>${esc(m.answer ?? '(저장 실패)')}</b><br><span class="muted">${esc(m.explanation)}</span></li>`).join('');
+  $('missedBox').innerHTML = list ? `<p class="label">놓친 키워드 · 10분 뒤 복습으로 먼저 나와요</p><ul class="missed">${list}</ul>` : '';
+}
+
+/* ---------- 입력 ---------- */
+const input = $('type');
+let submitAfterCompose = false;
+input.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); setPaused(!g?.paused); return; }
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  // 한글 조합 중 Enter는 조합이 끝난 뒤 처리한다(마지막 글자가 빠지는 것 방지)
+  if (e.isComposing || e.keyCode === 229) { submitAfterCompose = true; return; }
+  submit().then(ok => { if (!ok && normalize(input.value)) wrongInput(); });
+});
+input.addEventListener('compositionend', () => {
+  if (!submitAfterCompose) return;
+  submitAfterCompose = false;
+  setTimeout(() => submit().then(ok => { if (!ok && normalize(input.value)) wrongInput(); }), 0);
+});
+// 스페이스나 조합 완료로 글자가 확정됐을 때 맞으면 Enter 없이 바로 잡는다
+input.addEventListener('input', e => { if (!e.isComposing) submit(); });
+function wrongInput() {
+  input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake');
+  if (g) { g.combo = 0; hud(); }
+}
+$('pauseBtn').onclick = () => setPaused(!g?.paused);
+$('resumeBtn').onclick = () => setPaused(false);
+$('quitBtn').onclick = () => { setPaused(false); gameOver(); };
+$('againBtn').onclick = () => startGame();
+$('homeBtn').onclick = () => home();
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
+window.addEventListener('blur', () => setPaused(true));
+
+/* ---------- 공통 ---------- */
+function show(id) { ['home', 'game', 'over'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } }
 
 ensureLearner(false).then(home).catch(e => { $('today').textContent = '서버에 연결할 수 없어요: ' + e.message; });
 </script>

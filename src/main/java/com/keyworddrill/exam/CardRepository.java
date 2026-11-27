@@ -19,4 +19,10 @@ public interface CardRepository extends JpaRepository<Card, Long> {
     List<Card> findUnseen(@Param("learnerId") String learnerId, @Param("topicId") Long topicId, Pageable pageable);
 
     long countByTopicId(Long topicId);
+
+    @Query("select c from Card c join fetch c.topic order by c.id")
+    List<Card> findAllWithTopic();
+
+    @Query("select c from Card c join fetch c.topic t where t.id = :topicId order by c.id")
+    List<Card> findByTopicIdWithTopic(@Param("topicId") Long topicId);
 }
