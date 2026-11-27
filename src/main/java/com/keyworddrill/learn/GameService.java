@@ -20,7 +20,7 @@ public class GameService {
     public record GameCard(Long cardId, Long topicId, String prompt, String keyword, int answerLength,
                            List<String> answerHashes, boolean review) {}
 
-    static final int MAX_CARDS = 200;
+    static final int MAX_CARDS = 400;
 
     private final CardRepository cards;
     private final ReviewStateRepository reviewStates;

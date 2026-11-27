@@ -42,6 +42,7 @@ class LearnApiTest {
     @Autowired AttemptRepository attempts;
     @Autowired ReviewStateRepository reviewStates;
     @Autowired AnswerFacade answerFacade;
+    @Autowired com.keyworddrill.exam.CardRepository cards;
 
     String learner;
 
@@ -149,7 +150,7 @@ class LearnApiTest {
     @Test
     void 게임_풀은_떠올리기_모드에서_정답_원문을_주지_않고_해시만_준다() throws Exception {
         JsonNode recall = game("mode=RECALL");
-        assertThat(recall.size()).isEqualTo(37);
+        assertThat(recall.size()).isEqualTo((int) cards.count());
         assertThat(recall.get(0).get("keyword").isNull()).isTrue();
         JsonNode atom = game("topicId=1&mode=RECALL").findParents("cardId").stream()
                 .filter(n -> n.get("cardId").asLong() == 1L).findFirst().orElseThrow();
@@ -170,6 +171,20 @@ class LearnApiTest {
                 .andExpect(jsonPath("$.totalAttempts").value(2))
                 .andExpect(jsonPath("$.topics[0].attempts").value(1))
                 .andExpect(jsonPath("$.topics[0].accuracyPercent").value(0));
+    }
+
+    @Test
+    void 서로_다른_카드끼리_정답_해시가_겹치지_않는다() throws Exception {
+        // 겹치면 게임에서 한 번 입력으로 엉뚱한 카드가 잡힌다
+        JsonNode all = game("mode=RECALL");
+        java.util.Map<String, Long> owner = new java.util.HashMap<>();
+        for (JsonNode c : all) {
+            for (JsonNode h : c.get("answerHashes")) {
+                Long prev = owner.putIfAbsent(h.asText(), c.get("cardId").asLong());
+                assertThat(prev).as("card %s and %s", prev, c.get("cardId")).isNull();
+            }
+        }
+        assertThat(all.size()).isGreaterThan(200);
     }
 
     private JsonNode game(String query) throws Exception {
