@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>키워드 드릴 · 정보처리기사 실기</title>
+<style>
+  :root { --bg:#f6f5f1; --card:#fff; --ink:#1d1d1b; --muted:#6b6a65; --line:#e3e1da; --ok:#1f7a4d; --warn:#a86b00; --bad:#b3261e; --accent:#2b4acb; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#151514; --card:#1f1f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#33322f; --ok:#5fc48f; --warn:#e0a63a; --bad:#ef6a60; --accent:#8ea2ff; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif; }
+  main { max-width:640px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; } .sub { color:var(--muted); margin:0 0 20px; font-size:14px; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .topics { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:10px; }
+  button { font:inherit; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:12px 14px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .topic small { display:block; color:var(--muted); margin-top:2px; }
+  .hud { display:flex; justify-content:space-between; color:var(--muted); font-size:14px; margin-bottom:12px; }
+  .combo { color:var(--accent); font-weight:700; }
+  .prompt { font-size:18px; line-height:1.55; min-height:84px; }
+  .tag { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid var(--line); color:var(--muted); margin-bottom:10px; }
+  .row { display:flex; gap:8px; margin-top:14px; }
+  input[type=text] { flex:1; font:inherit; font-size:18px; padding:12px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); min-width:0; }
+  .feedback { margin-top:14px; padding:12px; border-radius:10px; border:1px solid var(--line); display:none; }
+  .feedback.CORRECT { border-color:var(--ok); } .feedback.TYPO { border-color:var(--warn); } .feedback.WRONG { border-color:var(--bad); }
+  .feedback strong.CORRECT { color:var(--ok); } .feedback strong.TYPO { color:var(--warn); } .feedback strong.WRONG { color:var(--bad); }
+  .muted { color:var(--muted); font-size:14px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } td,th { text-align:left; padding:6px 4px; border-bottom:1px solid var(--line); }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>키워드 드릴</h1>
+  <p class="sub">정보처리기사 실기 핵심 키워드를 설명만 보고 적어 보세요. 틀린 건 10분 뒤, 맞힌 건 1일·6일 뒤 다시 나옵니다.</p>
+
+  <section id="home" class="panel">
+    <div class="topics" id="topics"></div>
+    <p class="muted" id="today"></p>
+  </section>
+
+  <section id="play" class="panel hidden">
+    <div class="hud"><span id="progress"></span><span>점수 <b id="score">0</b><span class="combo" id="combo"></span></span></div>
+    <span class="tag" id="kind"></span>
+    <div class="prompt" id="prompt"></div>
+    <div class="muted" id="hint"></div>
+    <form class="row" id="form" autocomplete="off">
+      <input type="text" id="answer" placeholder="키워드 입력 후 Enter" maxlength="200">
+      <button class="primary" id="submit">제출</button>
+    </form>
+    <div class="feedback" id="feedback"></div>
+  </section>
+
+  <section id="done" class="panel hidden">
+    <h2 style="margin-top:0;font-size:18px">세션 끝</h2>
+    <p id="summary"></p>
+    <div id="stats"></div>
+    <div class="row"><button class="primary" id="again">다른 주제 풀기</button></div>
+  </section>
+</main>
+<script>
+const EXAM = 'IPE_PRACTICAL';
+const $ = id => document.getElementById(id);
+let learnerId = null, queue = [], idx = 0, score = 0, combo = 0, correct = 0, waitingNext = false;
+
+function readId() { try { return localStorage.getItem('learnerId'); } catch { return null; } }
+function saveId(v) { try { localStorage.setItem('learnerId', v); } catch {} }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { 'Content-Type': 'application/json', ...(learnerId ? { 'X-Learner-Id': learnerId } : {}), ...(opts.headers || {}) } });
+  const body = res.status === 204 ? null : await res.json();
+  if (!res.ok) { const err = new Error(body?.message || res.statusText); err.code = body?.code; throw err; }
+  return body;
+}
+async function ensureLearner(force) {
+  learnerId = force ? null : readId();
+  if (!learnerId) { learnerId = (await api('/api/learners', { method: 'POST' })).learnerId; saveId(learnerId); }
+}
+async function withLearner(fn) {
+  try { return await fn(); }
+  catch (e) { if (e.code === 'LEARNER_NOT_FOUND') { await ensureLearner(true); return await fn(); } throw e; }
+}
+
+async function home() {
+  show('home');
+  const exam = await api('/api/exams/' + EXAM);
+  $('topics').innerHTML = '';
+  exam.topics.forEach(t => {
+    const b = document.createElement('button'); b.className = 'topic';
+    b.innerHTML = `${t.name}<small>${t.cardCount}문제</small>`;
+    b.onclick = () => start(t.id);
+    $('topics').appendChild(b);
+  });
+  const s = await withLearner(() => api('/api/me/stats'));
+  $('today').textContent = s.totalAttempts ? `지난 24시간 ${s.last24h}문제, 누적 ${s.totalAttempts}문제 풀었어요.` : '주제를 골라 시작하세요. 한 세션은 최대 10문제예요.';
+}
+
+async function start(topicId) {
+  queue = await withLearner(() => api(`/api/topics/${topicId}/session?size=10`));
+  if (!queue.length) { alertBox('이 주제는 지금 복습할 카드가 없어요. 내일 다시 오세요.'); return; }
+  idx = 0; score = 0; combo = 0; correct = 0; show('play'); render();
+}
+function alertBox(msg) { $('today').textContent = msg; }
+
+function render() {
+  const c = queue[idx]; waitingNext = false;
+  $('progress').textContent = `${idx + 1} / ${queue.length}`;
+  $('score').textContent = score; $('combo').textContent = combo > 1 ? ` · ${combo}콤보` : '';
+  $('kind').textContent = c.review ? '복습' : '새 문제';
+  $('prompt').textContent = c.prompt;
+  $('hint').textContent = `정답 ${c.answerLength}글자`;
+  $('feedback').style.display = 'none';
+  $('answer').value = ''; $('answer').disabled = false; $('submit').textContent = '제출'; $('answer').focus();
+}
+
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  if (waitingNext) { next(); return; }
+  const c = queue[idx];
+  $('submit').disabled = true;
+  try {
+    const r = await api(`/api/cards/${c.cardId}/answers`, { method: 'POST', body: JSON.stringify({ clientAttemptId: crypto.randomUUID(), input: $('answer').value }) });
+    if (r.result !== 'WRONG') { correct++; combo++; score += 10 + Math.min(combo - 1, 5) * 2; } else { combo = 0; }
+    const label = { CORRECT: '정답', TYPO: '오타 한 글자, 정답 처리', WRONG: '오답' }[r.result];
+    const when = r.result === 'WRONG' ? '10분 뒤 다시 나와요' : `${r.intervalDays}일 뒤 복습`;
+    const fb = $('feedback'); fb.className = 'feedback ' + r.result; fb.style.display = 'block';
+    fb.innerHTML = `<strong class="${r.result}">${label}</strong> · 정답: <b>${escapeHtml(r.answer)}</b><div class="muted">${escapeHtml(r.explanation)} (${when})</div>`;
+    $('score').textContent = score; $('combo').textContent = combo > 1 ? ` · ${combo}콤보` : '';
+    $('answer').disabled = true; $('submit').textContent = '다음 (Enter)'; waitingNext = true;
+  } catch (e) { $('feedback').style.display = 'block'; $('feedback').textContent = e.message; }
+  finally { $('submit').disabled = false; $('submit').focus(); }
+};
+
+function next() { idx++; if (idx < queue.length) render(); else finish(); }
+
+async function finish() {
+  show('done');
+  $('summary').textContent = `${queue.length}문제 중 ${correct}개 정답, 점수 ${score}점.`;
+  const s = await api('/api/me/stats');
+  const rows = s.topics.map(t => `<tr><td>${escapeHtml(t.topicName)}</td><td>${t.passed}/${t.attempts}</td><td>${t.accuracyPercent}%</td></tr>`).join('');
+  const weak = s.weakest.map(w => `<li>${escapeHtml(w.answer)} <span class="muted">(틀림 ${w.wrongCount}회)</span></li>`).join('');
+  $('stats').innerHTML = `<table><tr><th>주제</th><th>맞힘</th><th>정답률</th></tr>${rows}</table>` + (weak ? `<p class="muted" style="margin-top:14px">자주 틀린 키워드</p><ul>${weak}</ul>` : '');
+}
+$('again').onclick = home;
+
+function show(id) { ['home','play','done'].forEach(s => $(s).classList.toggle('hidden', s !== id)); }
+function escapeHtml(s) { return String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+ensureLearner(false).then(home).catch(e => { $('today').textContent = '서버에 연결할 수 없어요: ' + e.message; });
+</script>
+</body>
+</html>
