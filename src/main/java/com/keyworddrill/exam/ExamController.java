@@ -21,7 +21,7 @@ public class ExamController {
         this.cards = cards;
     }
 
-    public record TopicResponse(Long id, String name, long cardCount) {}
+    public record TopicResponse(Long id, String name, long cardCount, boolean free) {}
     public record ExamResponse(String code, String name, List<TopicResponse> topics) {}
 
     @GetMapping("/{code}")
@@ -30,7 +30,7 @@ public class ExamController {
         Exam exam = exams.findByCode(code)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EXAM_NOT_FOUND", "없는 시험입니다: " + code));
         var list = topics.findByExamIdOrderBySortOrder(exam.getId()).stream()
-                .map(t -> new TopicResponse(t.getId(), t.getName(), cards.countByTopicId(t.getId())))
+                .map(t -> new TopicResponse(t.getId(), t.getName(), cards.countByTopicId(t.getId()), t.isFree()))
                 .toList();
         return new ExamResponse(exam.getCode(), exam.getName(), list);
     }

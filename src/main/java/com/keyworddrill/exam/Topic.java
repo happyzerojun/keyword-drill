@@ -13,6 +13,9 @@ public class Topic {
 
     private String name;
     private int sortOrder;
+    /** 이용권 없이 열리는 주제 */
+    @Column(name = "is_free")
+    private boolean free;
 
     protected Topic() {}
 
@@ -20,4 +23,5 @@ public class Topic {
     public Exam getExam() { return exam; }
     public String getName() { return name; }
     public int getSortOrder() { return sortOrder; }
+    public boolean isFree() { return free; }
 }

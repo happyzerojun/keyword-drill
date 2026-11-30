@@ -20,8 +20,13 @@ public class SessionService {
     private final CardRepository cards;
     private final LearnerService learners;
     private final Clock clock;
+    private final com.keyworddrill.billing.PassService passes;
+    private final com.keyworddrill.exam.TopicRepository topics;
 
-    public SessionService(ReviewStateRepository reviewStates, CardRepository cards, LearnerService learners, Clock clock) {
+    public SessionService(ReviewStateRepository reviewStates, CardRepository cards, LearnerService learners, Clock clock,
+                          com.keyworddrill.billing.PassService passes, com.keyworddrill.exam.TopicRepository topics) {
+        this.passes = passes;
+        this.topics = topics;
         this.reviewStates = reviewStates;
         this.cards = cards;
         this.learners = learners;
@@ -32,6 +37,7 @@ public class SessionService {
     @Transactional(readOnly = true)
     public List<SessionCard> next(String learnerId, Long topicId, int size) {
         learners.require(learnerId);
+        topics.findById(topicId).ifPresent(t -> passes.requireAccess(learnerId, t));
         int limit = Math.max(1, Math.min(size, 20));
         Instant now = Instant.now(clock);
 

@@ -149,6 +149,7 @@ class LearnApiTest {
 
     @Test
     void 게임_풀은_떠올리기_모드에서_정답_원문을_주지_않고_해시만_준다() throws Exception {
+        buyPass();
         JsonNode recall = game("mode=RECALL");
         assertThat(recall.size()).isEqualTo((int) cards.count());
         assertThat(recall.get(0).get("keyword").isNull()).isTrue();
@@ -176,6 +177,7 @@ class LearnApiTest {
     @Test
     void 서로_다른_카드끼리_정답_해시가_겹치지_않는다() throws Exception {
         // 겹치면 게임에서 한 번 입력으로 엉뚱한 카드가 잡힌다
+        buyPass();
         JsonNode all = game("mode=RECALL");
         java.util.Map<String, Long> owner = new java.util.HashMap<>();
         for (JsonNode c : all) {
@@ -189,6 +191,7 @@ class LearnApiTest {
 
     @Test
     void 모든_카드에_출처가_있고_법령_문제는_조항까지_적는다() throws Exception {
+        buyPass();
         JsonNode all = game("mode=RECALL");
         int law = 0;
         for (JsonNode c : all) {
@@ -201,6 +204,14 @@ class LearnApiTest {
             }
         }
         assertThat(law).isEqualTo(51);
+    }
+
+    private void buyPass() throws Exception {
+        String body = mvc.perform(post("/api/orders").header("X-Learner-Id", learner).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productCode\":\"PRACTICAL_ROUND\",\"idempotencyKey\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long id = om.readTree(body).get("orderId").asLong();
+        mvc.perform(post("/api/orders/" + id + "/mock-pay").header("X-Learner-Id", learner)).andExpect(status().isOk());
     }
 
     private JsonNode game(String query) throws Exception {

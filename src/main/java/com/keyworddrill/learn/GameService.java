@@ -26,8 +26,11 @@ public class GameService {
     private final ReviewStateRepository reviewStates;
     private final LearnerService learners;
     private final Clock clock;
+    private final com.keyworddrill.billing.PassService passes;
 
-    public GameService(CardRepository cards, ReviewStateRepository reviewStates, LearnerService learners, Clock clock) {
+    public GameService(CardRepository cards, ReviewStateRepository reviewStates, LearnerService learners, Clock clock,
+                       com.keyworddrill.billing.PassService passes) {
+        this.passes = passes;
         this.cards = cards;
         this.reviewStates = reviewStates;
         this.learners = learners;
@@ -39,6 +42,12 @@ public class GameService {
     public List<GameCard> cards(String learnerId, Long topicId, PlayMode mode) {
         learners.require(learnerId);
         List<Card> pool = topicId == null ? cards.findAllWithTopic() : cards.findByTopicIdWithTopic(topicId);
+        boolean pass = passes.hasActivePass(learnerId);
+        if (topicId != null && !pool.isEmpty()) {
+            passes.requireAccess(learnerId, pool.get(0).getTopic()); // 잠긴 주제를 직접 고르면 402
+        } else if (!pass) {
+            pool = pool.stream().filter(c -> c.getTopic().isFree()).toList(); // '전체'는 열린 주제만
+        }
         Set<Long> due = new HashSet<>(reviewStates.findDueCardIds(learnerId, Instant.now(clock)));
 
         List<Card> first = new ArrayList<>(), rest = new ArrayList<>();
