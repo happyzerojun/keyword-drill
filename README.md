@@ -31,6 +31,12 @@
 
 ## ✨ 화면
 
+**▶ 내레이션 시연 영상 (52초, 목소리·배경음 포함)** 이미지를 누르면 영상이 열려요.
+
+[<img src="docs/demo/narrated-poster.jpg" width="640" alt="keyword-drill 내레이션 시연 영상 (클릭하면 재생)"/>](docs/demo/narrated.mp4)
+
+**GIF**
+
 `./gradlew bootRun`으로 띄운 앱을 자동으로 조작해 녹화했어요. 받아쓰기 모드에서 떨어지는 키워드를 입력해 잡고(일부러 틀린 입력도 섞음), 게임을 끝내면 점수와 놓친 키워드가 나와요. 영상: [docs/demo/demo.mp4](docs/demo/demo.mp4)
 
 <img src="docs/demo/demo.gif" width="360" alt="keyword-drill 시연"/>
