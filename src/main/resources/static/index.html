@@ -108,6 +108,12 @@
       <button class="primary start" id="startBtn">시작</button>
       <p class="muted" id="today" style="margin:12px 0 0"></p>
     </div>
+    <div class="panel" id="passPanel">
+      <p class="label">이용권</p>
+      <p id="passText" class="muted" style="margin:0 0 10px">데이터베이스·소프트웨어 설계·법령 용어는 무료예요. 🔒 주제는 이용권으로 열립니다.</p>
+      <button class="primary" id="buyBtn">실기 회차 이용권 4,900원 · 120일</button>
+      <p class="muted" style="margin:8px 0 0;font-size:12px">지금은 테스트 결제예요. 누르면 실제 청구 없이 바로 열립니다.</p>
+    </div>
     <div class="panel hidden" id="statsPanel">
       <p class="label">떠올리기 정답률 (받아쓰기는 보고 쓰는 거라 빼고 셉니다)</p>
       <div id="stats"></div>
@@ -229,12 +235,15 @@ async function home() {
   const exam = await api('/api/exams/' + EXAM);
   const box = $('topics');
   box.querySelectorAll('[data-topic]:not([data-topic=""])').forEach(b => b.remove());
+  const pass = await withLearner(() => api('/api/me/pass'));
   exam.topics.forEach(t => {
     topicNames[t.id] = t.name;
-    const b = document.createElement('button'); b.dataset.topic = t.id; b.textContent = t.name;
+    const b = document.createElement('button'); b.dataset.topic = t.id;
+    b.textContent = (!t.free && !pass.active ? '🔒 ' : '') + t.name;
     box.appendChild(b);
   });
   selectIn('topics', 'topic', topicId);
+  renderPass(pass);
   const s = await withLearner(() => api('/api/me/stats'));
   $('today').textContent = s.totalAttempts ? `지난 24시간 ${s.last24h}개, 누적 ${s.totalAttempts}개를 받아 적었어요.` : 'PC는 키보드로, 휴대폰은 화면 아래 입력칸으로 합니다.';
   if (s.topics.length) {
@@ -244,10 +253,31 @@ async function home() {
     $('stats').innerHTML = `<table><tr><th>주제</th><th>맞힘</th><th>정답률</th></tr>${rows}</table>` + (weak ? `<p class="label" style="margin-top:12px">자주 놓친 키워드</p><ul>${weak}</ul>` : '');
   }
 }
+function renderPass(pass) {
+  if (pass.active) {
+    $('passText').textContent = `이용권 사용 중 · ${new Date(pass.expiresAt).toLocaleDateString('ko-KR')}까지 모든 주제가 열려 있어요.`;
+    $('buyBtn').textContent = '120일 연장하기 (테스트 결제)';
+  }
+}
+// 결제 목업: 주문 생성(멱등 키) → 테스트 승인. 실제 PG로 바꾸면 두 번째 호출이 PG 결제창이 된다
+async function buyPass() {
+  $('buyBtn').disabled = true;
+  try {
+    const order = await withLearner(() => api('/api/orders', { method: 'POST',
+      body: JSON.stringify({ productCode: 'PRACTICAL_ROUND', idempotencyKey: crypto.randomUUID() }) }));
+    await api(`/api/orders/${order.orderId}/mock-pay`, { method: 'POST' });
+    await home();
+  } catch (e) { $('passText').textContent = '이용권 처리에 실패했어요: ' + e.message; }
+  finally { $('buyBtn').disabled = false; }
+}
+$('buyBtn').onclick = () => buyPass();
 function selectIn(boxId, key, value) { $(boxId).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset[key] === String(value))); }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (!b) return; mode = b.dataset.mode; selectIn('modes', 'mode', mode); };
 $('topics').onclick = e => { const b = e.target.closest('button'); if (!b) return; topicId = b.dataset.topic; selectIn('topics', 'topic', topicId); };
-$('startBtn').onclick = () => startGame().catch(err => { $('today').textContent = '시작하지 못했어요: ' + err.message; });
+$('startBtn').onclick = () => startGame().catch(err => {
+  $('today').textContent = err.code === 'PASS_REQUIRED' ? err.message + ' 아래 이용권을 확인해 주세요.' : '시작하지 못했어요: ' + err.message;
+  if (err.code === 'PASS_REQUIRED') $('passPanel').scrollIntoView({ behavior: 'smooth' });
+});
 
 /* ---------- 게임 ---------- */
 async function startGame() {
