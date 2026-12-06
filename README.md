@@ -31,9 +31,11 @@
 
 ## ✨ 화면
 
-**▶ 내레이션 시연 영상 (52초, 목소리·배경음 포함)** 이미지를 누르면 영상이 열려요.
+**▶ 내레이션 시연 영상 (52초, 목소리·배경음 포함)**
 
-[<img src="docs/demo/narrated-poster.jpg" width="640" alt="keyword-drill 내레이션 시연 영상 (클릭하면 재생)"/>](docs/demo/narrated.mp4)
+https://github.com/user-attachments/assets/e5ff0b66-9902-4cf3-a161-a58e3a61ed41
+
+<sub>재생이 안 되면 [영상 파일](docs/demo/narrated.mp4)을 열어 주세요.</sub>
 
 **GIF**
 
