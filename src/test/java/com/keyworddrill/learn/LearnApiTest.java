@@ -186,24 +186,34 @@ class LearnApiTest {
                 assertThat(prev).as("card %s and %s", prev, c.get("cardId")).isNull();
             }
         }
-        assertThat(all.size()).isGreaterThanOrEqualTo(300);
+        assertThat(all.size()).isGreaterThanOrEqualTo(397);
     }
 
     @Test
     void 모든_카드에_출처가_있고_법령_문제는_조항까지_적는다() throws Exception {
         buyPass();
         JsonNode all = game("mode=RECALL");
-        int law = 0;
+        int law = 0, standard = 0;
+        java.util.Set<String> items = new java.util.TreeSet<>();
+        java.util.regex.Pattern item = java.util.regex.Pattern.compile("출제기준\\(2027~2029\\) (\\d+)\\. ");
         for (JsonNode c : all) {
             String src = c.get("source").asText();
             assertThat(src).as("card %s", c.get("cardId")).isNotBlank();
-            if (!src.equals("자체 작성")) {
+            if (src.startsWith("자체 작성 · 정보처리기사 실기 출제기준")) {
+                java.util.regex.Matcher m = item.matcher(src);
+                assertThat(m.find()).as("출제기준 항목 번호: %s", src).isTrue();
+                items.add(m.group(1));
+                standard++;
+            } else if (!src.equals("자체 작성")) {
                 assertThat(src).contains("제2조").contains("국가법령정보센터");
                 assertThat(c.get("prompt").asText()).startsWith("[");
                 law++;
             }
         }
         assertThat(law).isEqualTo(51);
+        assertThat(standard).isEqualTo(97);
+        // 기존 카드가 0개였던 통합 구현(3)·인터페이스 구현(5)·프로그래밍 언어 활용(10)이 채워졌는지
+        assertThat(items).contains("3", "5", "10");
     }
 
     private void buyPass() throws Exception {
